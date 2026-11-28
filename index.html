@@ -342,7 +342,7 @@ main section:not(.hidden){animation:none}
 .area-sug{margin:10px 0 0}
 .area-sug .code{background:var(--blue-soft);font-size:14px;padding:7px 12px}
 .cus-area{display:inline-block;font-size:12px;font-weight:600;color:#2a5bd7;background:var(--blue-soft);border-radius:999px;padding:3px 10px;margin-left:8px;vertical-align:middle}
-.more{margin-top:10px;background:var(--card-in,#fff);border-radius:18px;padding:10px;animation:sugIn .25s cubic-bezier(.2,.9,.3,1.1) both}
+.more{margin-top:10px;background:var(--blue-soft);border-radius:18px;padding:10px;animation:sugIn .25s cubic-bezier(.2,.9,.3,1.1) both}
 .more input{width:100%;box-sizing:border-box}
 .more-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .more-list:empty{display:none}
@@ -396,6 +396,57 @@ body.typing nav,body.typing #nav-floor{display:none}
 .sug.one small{flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sug.one.new{background:transparent;border-style:dashed}
 .sug.one.new b{font-weight:500;color:var(--muted)}
+/* ===== 2026-11-29 動效 ===== */
+/* 標籤列滑塊：0.4 秒、帶一點過衝 */
+#nav-ind{transition:left .4s cubic-bezier(.2,.9,.3,1.1),width .4s cubic-bezier(.2,.9,.3,1.1)}
+.tab{transition:color .25s}
+
+/* 彈出視窗：遮罩淡入＋模糊，視窗從下方 90% 彈到正中間 */
+.fx-veil{position:fixed;inset:0;z-index:40;background:rgba(20,20,20,0);-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0);transition:background .35s,backdrop-filter .35s,-webkit-backdrop-filter .35s}
+.fx-veil.open{background:rgba(20,20,20,.32);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.fx-dlg{position:fixed;left:50%;top:50%;z-index:41;width:min(330px,calc(100vw - 48px));background:var(--card);border-radius:28px;padding:22px 20px 16px;box-shadow:0 24px 60px rgba(0,0,0,.22);
+  opacity:0;transform:translate(-50%,-40%) scale(.9);transition:transform .45s cubic-bezier(.3,1.4,.5,1),opacity .25s}
+.fx-dlg.open{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.fx-dlg.closing{transition:transform .22s ease-in,opacity .2s;transform:translate(-50%,-46%) scale(.94);opacity:0}
+.fx-dlg h3{margin:0 0 6px;font-size:19px;font-weight:700}
+.fx-dlg p{margin:0 0 16px;color:var(--muted);font-size:14px;line-height:1.55;white-space:pre-line}
+.fx-dlg input{width:100%;box-sizing:border-box;margin:0 0 16px}
+.fx-dlg .row{display:flex;gap:10px}
+.fx-dlg .row button{flex:1;border:0;border-radius:999px;padding:13px 0;font:inherit;font-size:15px;font-weight:600}
+.fx-dlg .cancel{background:var(--bg);color:var(--text)}
+.fx-dlg .ok{background:var(--text);color:var(--bg)}
+.fx-dlg .ok.danger{background:#d9483b;color:#fff}
+.sheet{animation:fxPop .45s cubic-bezier(.3,1.4,.5,1) both}
+.sheet-wrap{animation:fxFade .35s ease both;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+@keyframes fxPop{from{opacity:0;transform:translateY(10%) scale(.9)}to{opacity:1;transform:none}}
+@keyframes fxFade{from{opacity:0}to{opacity:1}}
+
+/* 長按快速選單：按住壓下去 → 浮起 → 旁邊彈出選單 */
+.rec{transition:transform .45s cubic-bezier(.4,0,1,1)}
+.rec.fx-press{transform:scale(.96)}
+.rec.fx-release{transition:transform .35s cubic-bezier(.3,1.8,.5,1);transform:scale(1)}
+.fx-lift{position:fixed;z-index:42;margin:0!important;background:var(--blue-soft)!important;box-shadow:0 18px 40px rgba(0,0,0,.18);transform:scale(.96);
+  transition:transform .4s cubic-bezier(.3,2.2,.5,1);pointer-events:none}
+.fx-lift.up{transform:scale(1.04)}
+.fx-lift.down{transition:transform .25s ease;transform:scale(1);box-shadow:none}
+.fx-menu{position:fixed;z-index:43;min-width:190px;background:var(--blue-soft);border-radius:18px;box-shadow:0 14px 36px rgba(0,0,0,.18);overflow:hidden;
+  transform:scale(.3);opacity:0;transition:transform .4s cubic-bezier(.3,1.5,.5,1),opacity .2s}
+.fx-menu.open{transform:scale(1);opacity:1}
+.fx-menu.closing{transition:transform .2s ease-in,opacity .18s;transform:scale(.6);opacity:0}
+.fx-menu button{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:transparent;font:inherit;font-size:16px;padding:14px 16px;color:var(--text);
+  opacity:0;transform:translateY(-4px);transition:opacity .25s,transform .25s,background .15s}
+.fx-menu.open button{opacity:1;transform:none}
+.fx-menu button+button{border-top:1px solid var(--line)}
+.fx-menu button.danger{color:#d9483b}
+.fx-menu button.hit{background:rgba(0,0,0,.08)}
+.fx-menu svg{width:19px;height:19px}
+
+/* 分段控制器（紀錄頁：今天／本週／全部） */
+.seg{position:relative;display:flex;background:var(--card);border-radius:999px;padding:4px;margin:0 0 14px}
+.seg button{position:relative;z-index:1;flex:1;border:0;background:transparent;font:inherit;font-size:14px;font-weight:600;padding:9px 0;color:var(--muted);transition:color .3s}
+.seg button.on{color:var(--bg)}
+.seg .knob{position:absolute;top:4px;bottom:4px;left:0;border-radius:999px;background:var(--text);
+  transform:translateX(var(--x,4px));width:var(--w,30%);transition:transform .45s cubic-bezier(.5,1.5,.5,1),width .45s cubic-bezier(.5,1.5,.5,1)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (prefers-color-scheme:dark){.stat.dark{background:linear-gradient(135deg,#3a5fc4,#24409a)}.stat.dark .lbl{color:#c7d3f5}}
 </style>
@@ -475,6 +526,13 @@ body.typing nav,body.typing #nav-floor{display:none}
 
     <section id="view-recent" class="hidden">
       <h2>最近紀錄</h2>
+      <!-- 分段控制器：今天／本週／全部 -->
+      <div class="seg" id="rec-seg" role="tablist">
+        <div class="knob"></div>
+        <button type="button" data-m="today">今天</button>
+        <button type="button" data-m="week">本週</button>
+        <button type="button" data-m="all" class="on">全部</button>
+      </div>
       <div id="recent"></div>
     </section>
 
@@ -548,22 +606,13 @@ body.typing nav,body.typing #nav-floor{display:none}
   </div>
 </div>
 
-<div id="actions" class="sheet-wrap hidden">
-  <div class="sheet act" role="dialog" aria-modal="true" aria-labelledby="act-title">
-    <h3 id="act-title"></h3>
-    <p id="act-sub"></p>
-    <button type="button" class="submit" id="act-edit">修改這筆紀錄</button>
-    <button type="button" class="del" id="act-delete">刪除這筆紀錄</button>
-    <button type="button" class="btn-ghost" id="act-cancel">取消</button>
-  </div>
-</div>
 
 <button type="button" id="update-bar" class="hidden">有新版本，點這裡更新</button>
 <div class="toast" id="toast"></div>
 
 <script>
 /* ===== 版本：每次修改都要改這個號碼，App 才會自動更新 ===== */
-const APP_VERSION = '2026-11-18.2';
+const APP_VERSION = '2026-11-29.1';
 
 /* ===== 設定：後端網址（Google Apps Script 的 /exec） ===== */
 const API_URL = 'https://script.google.com/macros/s/AKfycbz4-ZBe-xScpWE8vLUwiDlgCP8nnq4eaQ_R9haYedfuj-r3UBfizrq6-kBrDv2bTzSkhw/exec';
@@ -650,9 +699,55 @@ $('login-form').onsubmit = async e => {
     btn.textContent = '進入';
   }
 };
-$('logout').onclick = () => {
-  if (confirm('要登出這支手機嗎？之後要重新輸入密碼。')) showLogin('');
+$('logout').onclick = async () => {
+  if (await luffDialog({ title: '要登出這支手機嗎？', text: '之後要重新輸入密碼。', ok: '登出', danger: true })) showLogin('');
 };
+
+/* ----- 彈出視窗：取代 iPhone 內建的灰色提示框 -----
+   luffDialog({ title, text, ok, danger, input }) → 按確定回傳 true（或輸入的文字），取消回傳 null */
+const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+function luffDialog(o) {
+  return new Promise(resolve => {
+    const veil = document.createElement('div');
+    veil.className = 'fx-veil';
+    const d = document.createElement('div');
+    d.className = 'fx-dlg';
+    d.setAttribute('role', 'dialog');
+    d.setAttribute('aria-modal', 'true');
+    d.innerHTML = '<h3></h3><p></p>' + (o.input != null ? '<input type="text" autocomplete="off">' : '') +
+      '<div class="row"><button type="button" class="cancel">取消</button>' +
+      `<button type="button" class="ok${o.danger ? ' danger' : ''}"></button></div>`;
+    d.querySelector('h3').textContent = o.title || '';
+    const p = d.querySelector('p');
+    if (o.text) p.textContent = o.text; else p.remove();
+    d.querySelector('.ok').textContent = o.ok || '確定';
+    const inp = d.querySelector('input');
+    if (inp) inp.value = o.input;
+    document.body.append(veil, d);
+    requestAnimationFrame(() => {
+      veil.classList.add('open'); d.classList.add('open');
+      if (inp) { inp.focus(); inp.select(); } else d.querySelector('.ok').focus();
+    });
+    let done = false;
+    const close = async v => {
+      if (done) return; done = true;
+      document.removeEventListener('keydown', onKey);
+      if (document.activeElement) document.activeElement.blur();
+      d.classList.add('closing'); veil.classList.remove('open');
+      await sleepMs(280);
+      veil.remove(); d.remove();
+      resolve(v);
+    };
+    const onKey = e => {
+      if (e.key === 'Escape') close(null);
+      if (e.key === 'Enter' && inp) close(inp.value);
+    };
+    document.addEventListener('keydown', onKey);
+    veil.onclick = () => close(null);
+    d.querySelector('.cancel').onclick = () => close(null);
+    d.querySelector('.ok').onclick = () => close(inp ? inp.value : true);
+  });
+}
 
 /* ----- 載入資料 ----- */
 async function load() {
@@ -822,7 +917,7 @@ function renderMore(key) {
   });
 }
 async function addOption(key, preset) {
-  const v = (preset != null ? String(preset) : (prompt('新增' + TYPES[key]) || '')).trim();
+  const v = (preset != null ? String(preset) : (await luffDialog({ title: '新增' + TYPES[key], input: '', ok: '新增' }) || '')).trim();
   if (!v) return;
   try {
     state.options = (await api('addOption', { type: TYPES[key], value: v })).options;
@@ -835,7 +930,7 @@ async function addOption(key, preset) {
   }
 }
 async function removeOption(key, v) {
-  if (!confirm('要從選單刪除「' + v + '」嗎？\n已存的紀錄不會受影響。')) return;
+  if (!await luffDialog({ title: '從選單刪除「' + v + '」？', text: '已存的紀錄不會受影響。', ok: '刪除', danger: true })) return;
   try {
     state.options = (await api('removeOption', { type: TYPES[key], value: v })).options;
     state.sel[key].delete(v);
@@ -964,13 +1059,13 @@ async function openCustomer(name) {
   }
 }
 async function renameCustomer(c) {
-  const to = (prompt('「' + c.name + '」要改成什麼名字？', c.name) || '').trim();
+  const to = (await luffDialog({ title: '改名字', text: '「' + c.name + '」要改成什麼名字？', input: c.name }) || '').trim();
   if (!to || to === c.name) return;
   const other = state.customers.find(x => x.name === to);
-  const msg = other
-    ? '「' + to + '」已經是另一位客人（來過 ' + other.count + ' 次）。\n改名後，兩位的紀錄會合在一起，變成同一位客人。\n\n確定要合併嗎？'
-    : '要把「' + c.name + '」的 ' + c.count + ' 筆紀錄，都改成「' + to + '」嗎？';
-  if (!confirm(msg)) return;
+  const ask = other
+    ? { title: '合併成同一位客人？', text: '「' + to + '」已經是另一位客人（來過 ' + other.count + ' 次）。\n改名後，兩位的紀錄會合在一起，變成同一位客人。', ok: '合併', danger: true }
+    : { title: '確定改名字？', text: '要把「' + c.name + '」的 ' + c.count + ' 筆紀錄，都改成「' + to + '」嗎？', ok: '改名字' };
+  if (!await luffDialog(ask)) return;
   const btn = $('cus-rename');
   btn.disabled = true;
   btn.textContent = '修改中…';
@@ -1136,14 +1231,24 @@ $('area').addEventListener('blur', () => setTimeout(() => { if (document.activeE
 /* ----- 最近紀錄 ----- */
 function renderRecent() {
   const box = $('recent');
-  if (!state.recent.length) { box.innerHTML = '<div class="empty">還沒有紀錄</div>'; return; }
+  // 分段控制器：今天／本週（週一開始）／全部（最近 20 筆）
+  const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const now = new Date();
+  const today = iso(now);
+  const monday = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)));
+  const list = state.recent.filter(r => recSeg === 'all' || (recSeg === 'today' ? r.date === today : r.date >= monday && r.date <= today));
+  placeSeg();
+  if (!list.length) {
+    box.innerHTML = '<div class="empty">' + (state.recent.length ? (recSeg === 'today' ? '今天還沒有紀錄' : '這週還沒有紀錄') : '還沒有紀錄') + '</div>';
+    return;
+  }
   // 地區當作「客人」的資料：用這位客人最近一次填的地區，套用到她每一筆紀錄（只是顯示，不改試算表）
   const areaOf = {};
   state.customers.forEach(c => { if (c.area) areaOf[c.name] = c.area; });
-  box.innerHTML = state.recent.map((r, i) => {
+  box.innerHTML = list.map((r, i) => {
     const area = areaOf[r.name] || r.area || '';
     return `
-    <div class="card rec${r.pending ? ' pending' : ''}${i === 0 && state.justAdded ? ' new' : ''}">
+    <div class="card rec${r.pending ? ' pending' : ''}${r === state.recent[0] && state.justAdded ? ' new' : ''}">
       <div class="top"><span>${esc(r.name)}${area ? `<span class="cus-area">${esc(area)}</span>` : ''}${r.pending ? '<span class="sync-tag">同步中</span>' : ''}</span><span>$${Number(r.amount || 0).toLocaleString()}</span></div>
       <div class="meta">${esc(r.date)} · ${esc(r.payment || '未填付款方式')}</div>
       <div class="meta">${esc([r.items, r.styles].filter(Boolean).join(' ／ '))}</div>
@@ -1151,55 +1256,115 @@ function renderRecent() {
     </div>`;
   }).join('');
   box.innerHTML = '<p class="rec-hint">長按紀錄可以修改或刪除</p>' + box.innerHTML;
-  box.querySelectorAll('.rec').forEach((card, i) => attachLongPress(card, () => openActions(state.recent[i])));
+  box.querySelectorAll('.rec').forEach((card, i) => { const r = list[i]; attachLongPress(card, () => openQuickMenu(card, r)); });
 }
 
-/* 長按 0.5 秒觸發；手指移動超過一點點（在捲動）就取消 */
+/* 分段控制器：滑塊帶回彈滑到選中的那一格 */
+let recSeg = 'all';
+function placeSeg() {
+  const seg = $('rec-seg');
+  const b = seg.querySelector(`[data-m="${recSeg}"]`);
+  seg.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+  if (!b.offsetWidth) return;   // 分頁還沒顯示時量不到寬度，切過來時再量
+  seg.style.setProperty('--x', b.offsetLeft + 'px');
+  seg.style.setProperty('--w', b.offsetWidth + 'px');
+}
+$('rec-seg').querySelectorAll('button').forEach(b => {
+  b.onclick = () => {
+    if (recSeg === b.dataset.m) return;
+    recSeg = b.dataset.m;
+    placeSeg();
+    setTimeout(() => { renderRecent(); riseIn($('view-recent')); }, 220);   // 等滑塊滑一下再換清單
+  };
+});
+
+/* 長按 0.45 秒觸發：按住時那筆慢慢壓下去；放太早只輕輕彈一下；手指移動（在捲動）就取消 */
 function attachLongPress(el, fn) {
   let timer = null, x = 0, y = 0;
-  const cancel = () => { clearTimeout(timer); timer = null; el.classList.remove('pressing'); };
+  const cancel = release => {
+    clearTimeout(timer); timer = null;
+    if (!el.classList.contains('fx-press')) return;
+    el.classList.remove('fx-press');
+    if (release) { el.classList.add('fx-release'); setTimeout(() => el.classList.remove('fx-release'), 360); }
+  };
   el.addEventListener('pointerdown', e => {
     x = e.clientX; y = e.clientY;
-    el.classList.add('pressing');
-    timer = setTimeout(() => { cancel(); if (navigator.vibrate) navigator.vibrate(10); fn(); }, 500);
+    el.classList.add('fx-press');
+    timer = setTimeout(() => { timer = null; el.classList.remove('fx-press'); if (navigator.vibrate) navigator.vibrate(10); fn(); }, 450);
   });
-  el.addEventListener('pointermove', e => { if (timer && (Math.abs(e.clientX - x) > 8 || Math.abs(e.clientY - y) > 8)) cancel(); });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, cancel));
+  el.addEventListener('pointermove', e => { if (timer && (Math.abs(e.clientX - x) > 8 || Math.abs(e.clientY - y) > 8)) cancel(false); });
+  el.addEventListener('pointerup', () => cancel(true));
+  ['pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => cancel(false)));
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
 
-/* 長按後跳出的選單 */
-function openActions(r) {
+/* 長按後：那筆浮起來、背景模糊，「修改／刪除」從旁邊彈出（靠下面的紀錄改在上方） */
+const ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>';
+const ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+function openQuickMenu(card, r) {
   if (!r) return;
-  state.actionRec = r;
-  $('act-title').textContent = r.name;
-  $('act-sub').textContent = r.date + '　$' + Number(r.amount || 0).toLocaleString();
-  $('actions').classList.remove('hidden');
+  if (r.pending) return toast('這筆還在同步中，送出後才能修改或刪除');
+  const rect = card.getBoundingClientRect();
+  const veil = document.createElement('div');
+  veil.className = 'fx-veil';
+  const lift = card.cloneNode(true);
+  lift.classList.add('fx-lift');
+  Object.assign(lift.style, { left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px' });
+  const menu = document.createElement('div');
+  menu.className = 'fx-menu';
+  menu.setAttribute('role', 'menu');
+  menu.innerHTML = `<button type="button" data-a="edit">修改這筆紀錄${ICON_EDIT}</button>` +
+    `<button type="button" data-a="del" class="danger">刪除這筆紀錄${ICON_DEL}</button>`;
+  menu.style.right = (innerWidth - rect.right + 4) + 'px';
+  const navTop = document.querySelector('nav').getBoundingClientRect().top;
+  if (rect.bottom + 130 < navTop) { menu.style.top = (rect.bottom + 12) + 'px'; menu.style.transformOrigin = 'top right'; }
+  else { menu.style.bottom = (innerHeight - rect.top + 12) + 'px'; menu.style.transformOrigin = 'bottom right'; }
+  card.style.visibility = 'hidden';
+  document.body.append(veil, lift, menu);
+  requestAnimationFrame(() => {
+    veil.classList.add('open'); lift.classList.add('up'); menu.classList.add('open');
+    [...menu.children].forEach((b, i) => { b.style.transitionDelay = (120 + i * 60) + 'ms'; });
+  });
+  let closed = false;
+  const close = async () => {
+    if (closed) return; closed = true;
+    menu.classList.remove('open'); menu.classList.add('closing');
+    veil.classList.remove('open'); lift.classList.remove('up'); lift.classList.add('down');
+    await sleepMs(280);
+    veil.remove(); lift.remove(); menu.remove();
+    card.style.visibility = '';
+  };
+  veil.onclick = close;
+  menu.querySelectorAll('button').forEach(b => {
+    b.onclick = async () => {
+      b.classList.add('hit');
+      await sleepMs(140);
+      await close();
+      if (b.dataset.a === 'edit') startEdit(r);
+      else deleteRecord(r);
+    };
+  });
 }
-function closeActions() { $('actions').classList.add('hidden'); state.actionRec = null; }
-$('act-cancel').onclick = closeActions;
-$('actions').onclick = e => { if (e.target === $('actions')) closeActions(); };
-$('act-edit').onclick = () => { const r = state.actionRec; closeActions(); startEdit(r); };
-$('act-delete').onclick = async () => {
-  const r = state.actionRec;
-  if (!r) return;
-  if (!confirm('確定要刪除「' + r.name + '　' + r.date + '　$' + Number(r.amount || 0).toLocaleString() + '」嗎？\n刪除後無法復原。')) return;
-  const btn = $('act-delete');
-  btn.disabled = true;
-  btn.textContent = '刪除中…';
+async function deleteRecord(r) {
+  const ok = await luffDialog({
+    title: '刪除這筆紀錄？',
+    text: r.name + '　' + r.date + '　$' + Number(r.amount || 0).toLocaleString() + '\n刪除後無法復原。',
+    ok: '刪除', danger: true
+  });
+  if (!ok) return;
+  setSync('busy');
   try {
     const d = await api('delete', { id: r.id });
     store.set('luff_cache', JSON.stringify(d));
-    applyData(d);
-    closeActions();
+    applyData(withQueue(d));
+    lastSync = Date.now();
+    setSync('ok');
     toast('已刪除');
   } catch (e) {
+    setSync('err');
     toast('刪除失敗：' + e.message);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '刪除這筆紀錄';
   }
-};
+}
 
 /* ----- 修改／刪除 ----- */
 function splitList(s) {
@@ -1407,7 +1572,7 @@ function renderTargets(s) {
   if (btn) btn.onclick = editBooked;
 }
 async function editBooked() {
-  const v = prompt('這個月預約中（已約未收費）的客人數', String(state.targets.booked));
+  const v = await luffDialog({ title: '預約中的客人數', text: '這個月已約、還沒收費的客人數', input: String(state.targets.booked) });
   if (v === null) return;
   const n = Number(v.trim());
   if (!Number.isInteger(n) || n < 0) return toast('請輸入 0 以上的整數');
@@ -1717,6 +1882,7 @@ function riseIn(sec) {
 }
 function showTab(name) {
   setTimeout(placeNavIndicator, 0);
+  if (name === 'recent') setTimeout(placeSeg, 0);
   setTimeout(() => riseIn($('view-' + name)), 0);
   if (name === 'stats') requestAnimationFrame(() => { replayNumbers(); animateRings(); });   // 每次進統計頁都從 0 轉一次
   if (name !== 'customers' && $('view-customers') && !$('view-customers').classList.contains('hidden')) closeCustomer();
