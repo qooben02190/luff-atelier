@@ -485,7 +485,14 @@ body.typing nav,body.typing #nav-floor{display:none}
   background:var(--orange);color:#fff;font-size:30px;line-height:1;box-shadow:0 8px 22px rgba(229,128,74,.38);display:flex;align-items:center;justify-content:center}
 #bk-fab:active{transform:scale(.92)}
 /* 2026-12-23 左右滑換週、換天：橫向手勢交給 App，直向照常捲動 */
-#bk-week,.bk-tl-card{touch-action:pan-y}
+#bk-week-vp,.bk-tl-card{touch-action:pan-y}
+/* 2026-12-24 跟著手指移動：三份內容並排，平常停在中間那份 */
+.bk-vp{overflow:hidden;position:relative}
+#bk-tl-vp{transition:height .3s cubic-bezier(.2,.9,.3,1)}
+.bk-track{display:flex;width:100%;transform:translateX(-100%);will-change:transform}
+.bk-track > *{flex:0 0 100%;min-width:0;box-sizing:border-box}
+#bk-week .bk-week{padding:0 1px}
+.bk-tl-card .bk-tl{margin-top:8px}
 .bk-ev,.bk-day{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body.typing #bk-fab{display:none}
 /* 新增／修改預約視窗 */
@@ -611,11 +618,15 @@ body.typing #bk-fab{display:none}
           <strong id="bk-month"></strong>
           <button type="button" class="btn2" id="bk-next" aria-label="下一週">›</button>
         </div>
-        <div class="bk-week" id="bk-week"></div>
+        <!-- 日期列：前一週／這週／下一週三份並排，拖動時旁邊的週跟著露出來 -->
+        <div class="bk-vp" id="bk-week-vp"><div class="bk-track" id="bk-week"></div></div>
       </div>
       <div class="bk-dayhead" id="bk-dayhead"></div>
       <div class="bk-allday" id="bk-allday"></div>
-      <div class="card bk-tl-card"><div class="bk-tl" id="bk-tl"></div></div>
+      <!-- 時間軸：前一天／當天／隔天三份並排 -->
+      <div class="card bk-tl-card"><div class="bk-vp" id="bk-tl-vp"><div class="bk-track" id="bk-tl-track">
+        <div class="bk-tl" data-pane="-1"></div><div class="bk-tl" id="bk-tl" data-pane="0"></div><div class="bk-tl" data-pane="1"></div>
+      </div></div></div>
     </section>
 
     <section id="view-customers" class="hidden">
@@ -701,7 +712,7 @@ body.typing #bk-fab{display:none}
 
 <script>
 /* ===== 版本：每次修改都要改這個號碼，App 才會自動更新 ===== */
-const APP_VERSION = '2026-12-23.2';
+const APP_VERSION = '2026-12-23.3';
 
 /* ===== 設定：後端網址（Google Apps Script 的 /exec） ===== */
 const API_URL = 'https://script.google.com/macros/s/AKfycbz4-ZBe-xScpWE8vLUwiDlgCP8nnq4eaQ_R9haYedfuj-r3UBfizrq6-kBrDv2bTzSkhw/exec';
@@ -1968,7 +1979,7 @@ async function fetchWeek(ws, force) {
       const d = await api('bookings', { from: ws, days: 7 });
       if (d.error) toast(d.error);
       saveWeek(ws, d.list || []);
-      if (ws === bk.week) renderBook();
+      if (Math.abs(dParse(ws) - dParse(bk.week)) <= 8 * 864e5) renderBook();   // 這週或旁邊兩週讀到了就重畫（旁邊的拖動時會露出來）
       return bk.weeks[ws].list;
     } catch (e) {
       if (ws === bk.week) toast('讀不到預約：' + e.message);
@@ -1998,57 +2009,102 @@ function openBookTab() {
   fetchWeek(bk.week, false);
   prefetchAround(bk.week);
 }
-/* dayDir：時間軸要從哪邊滑進來（'l' 從右邊進來＝往後一天，'r' 從左邊進來＝往前一天） */
-function selectDay(s, dayDir) {
-  const dir = s > bk.sel ? 'l' : 'r';
+function selectDay(s) {
   bk.sel = s;
   const ws = weekOf(s);
   const moved = ws !== bk.week;
   bk.week = ws;
-  renderBook(moved ? dir : null, dayDir);
+  renderBook();
   if (moved || !bk.weeks[ws]) fetchWeek(ws, false);
   prefetchAround(ws);
 }
-/* 背景先讀好上一週和下一週，滑過去不用等載入 */
+/* 背景先讀好上一週和下一週，拖過去不用等載入 */
 function prefetchAround(ws) {
   [-7, 7].forEach(n => { const w = dAdd(ws, n); if (!bk.weeks[w] && !bk.loading[w]) fetchWeek(w, false); });
 }
 function goWeek(n) { selectDay(dAdd(bk.week, n * 7 + ((dParse(bk.sel).getDay() + 6) % 7))); }   // 換週後還是同一個星期幾
-function goDay(n) { selectDay(dAdd(bk.sel, n), n > 0 ? 'l' : 'r'); }
-$('bk-prev').onclick = () => goWeek(-1);
-$('bk-next').onclick = () => goWeek(1);
+function goDay(n) { selectDay(dAdd(bk.sel, n)); }
+// ‹ › 按鈕：跟拖動一樣滑過去
+$('bk-prev').onclick = () => weekPager.slide(-1);
+$('bk-next').onclick = () => weekPager.slide(1);
 
-/* 左右滑：放開時才判斷。橫向要超過 50px、而且明顯大於直向，才算滑動；
-   上下捲動不會觸發。滑動後緊接著的點擊會被擋掉，避免從某筆預約開始滑時打開那筆預約 */
-function attachSwipe(el, onLeft, onRight) {
-  let sx = 0, sy = 0, lx = 0, ly = 0, id = null, blockUntil = 0;
-  el.addEventListener('pointerdown', e => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    id = e.pointerId; sx = lx = e.clientX; sy = ly = e.clientY;
+/* ----- 跟著手指左右拖（日期列、時間軸共用） -----
+   vp：外框；track：三份內容並排的軌道；onCommit(n)：n = 1 往後、-1 往前
+   - 橫向明顯大於直向才開始拖，上下捲動交給系統，不會把畫面拉歪
+   - 放開時：拖超過四分之一寬，或快速一撥，就滑過去；不夠就彈回
+   - 拖完緊接著的點擊會被擋掉，從某筆預約開始拖不會打開它 */
+function makePager(vp, track, onCommit, onProgress) {
+  let id = null, sx = 0, sy = 0, dx = 0, mode = '', w = 1, busy = false, blockUntil = 0;
+  let samples = [];
+  const set = (x, anim) => {
+    track.style.transition = anim ? 'transform .3s cubic-bezier(.2,.9,.3,1)' : 'none';
+    track.style.transform = `translateX(calc(-100% + ${x}px))`;
+  };
+  const finish = (n) => {
+    busy = true;
+    set(n ? -n * w : 0, true);
+    if (onProgress) onProgress(n ? n : (dx < 0 ? 1 : -1), n ? 1 : 0, true);
+    setTimeout(() => {
+      if (n) onCommit(n);           // 換資料、重畫三份
+      set(0, false);                // 無動畫回到中間那份（內容已經換成新的）
+      busy = false;
+      if (bk.dirty) { bk.dirty = false; renderBook(); }
+    }, 300);
+  };
+  vp.addEventListener('pointerdown', e => {
+    if (busy || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    id = e.pointerId; sx = e.clientX; sy = e.clientY; dx = 0; mode = ''; w = vp.offsetWidth || 1;
+    samples = [{ x: sx, t: e.timeStamp }];
   });
-  el.addEventListener('pointermove', e => { if (e.pointerId === id) { lx = e.clientX; ly = e.clientY; } });
-  // 放開時判斷；系統中途接手（pointercancel）時用最後的位置判斷：直向捲動被接手時直向一定比較大，不會誤觸
+  vp.addEventListener('pointermove', e => {
+    if (e.pointerId !== id) return;
+    const mx = e.clientX - sx, my = e.clientY - sy;
+    if (!mode) {
+      if (Math.abs(mx) > 8 && Math.abs(mx) > Math.abs(my) * 1.2) { mode = 'drag'; bk.dragging = true; try { vp.setPointerCapture(id); } catch (err) {} }
+      else if (Math.abs(my) > 8) { mode = 'scroll'; return; }
+      else return;
+    }
+    if (mode !== 'drag') return;
+    dx = mx;
+    set(dx, false);
+    if (onProgress) onProgress(dx < 0 ? 1 : -1, Math.min(1, Math.abs(dx) / w), false);
+    samples.push({ x: e.clientX, t: e.timeStamp });
+    while (samples.length > 2 && e.timeStamp - samples[0].t > 100) samples.shift();
+  });
   const end = e => {
     if (e.pointerId !== id) return;
     id = null;
-    if (e.type === 'pointerup') { lx = e.clientX; ly = e.clientY; }
-    const dx = lx - sx, dy = ly - sy;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (mode !== 'drag') return;
+    bk.dragging = false;
     blockUntil = Date.now() + 400;
-    if (dx < 0) onLeft(); else onRight();
+    samples.push({ x: sx + dx, t: e.timeStamp });                       // 放開前停住的話，速度會變小，不算一撥
+    while (samples.length > 2 && e.timeStamp - samples[0].t > 100) samples.shift();
+    const a = samples[0], b = samples[samples.length - 1];
+    const v = b.t > a.t ? (b.x - a.x) / (b.t - a.t) : 0;               // 每毫秒移動幾 px
+    const fast = Math.abs(v) > 0.3 && Math.abs(dx) > 24 && Math.sign(v) === Math.sign(dx);
+    const go = e.type === 'pointerup' && (Math.abs(dx) > w / 4 || fast);
+    finish(go ? (dx < 0 ? 1 : -1) : 0);
   };
-  el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', end);
-  el.addEventListener('click', e => {
-    if (Date.now() < blockUntil) { e.stopPropagation(); e.preventDefault(); }
-  }, true);
+  vp.addEventListener('pointerup', end);
+  vp.addEventListener('pointercancel', end);
+  vp.addEventListener('click', e => { if (Date.now() < blockUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
+  return { slide: n => { if (busy) return; w = vp.offsetWidth || 1; dx = 0; finish(n); } };
 }
-attachSwipe($('bk-week'), () => goWeek(1), () => goWeek(-1));                                 // 日期列：左滑下一週、右滑上一週
-attachSwipe(document.querySelector('.bk-tl-card'), () => goDay(1), () => goDay(-1));          // 時間軸：左滑隔天、右滑前一天
-$('bk-today').onclick = () => selectDay(todayStr());
-$('refresh').addEventListener('click', () => { if (!$('view-book').classList.contains('hidden')) fetchWeek(bk.week, true); });
 
-function renderBook(slide, daySlide) {
+/* 時間軸高度：拖動時在兩天的高度之間慢慢變，放開後滑到新的高度 */
+function tlHeightProgress(n, p, settle) {
+  const vp = $('bk-tl-vp');
+  const cur = paneOf(0).offsetHeight, nb = paneOf(n).offsetHeight;
+  vp.style.transition = settle ? '' : 'none';
+  vp.style.height = (cur + (nb - cur) * p) + 'px';
+}
+function paneOf(n) { return document.querySelector(`#bk-tl-track [data-pane="${n}"]`); }
+
+const weekPager = makePager($('bk-week-vp'), $('bk-week'), n => goWeek(n));                    // 日期列：左拖下一週、右拖上一週
+const dayPager = makePager($('bk-tl-vp'), $('bk-tl-track'), n => goDay(n), tlHeightProgress);   // 時間軸：左拖隔天、右拖前一天
+
+function renderBook() {
+  if (bk.dragging) { bk.dirty = true; return; }       // 拖動中不重畫，放開後再畫
   const today = todayStr();
   const ws = bk.week;
   const wd = dParse(ws), we = dParse(dAdd(ws, 6));
@@ -2057,27 +2113,28 @@ function renderBook(slide, daySlide) {
     : (wd.getMonth() + 1) + '月 – ' + (we.getMonth() + 1) + '月';
   $('bk-today').classList.toggle('off', bk.sel === today);
 
-  // 一週日期列：圓點＝當天預約數，休＝日曆上有休假之類的整天活動
-  const wk = bk.weeks[ws];
-  $('bk-week').innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => {
-    const s = dAdd(ws, i), d = dParse(s);
-    const list = wk ? wk.list.filter(b => b.date === s) : [];
-    const n = list.filter(b => !b.allDay && !b.off).length;
-    const off = list.some(b => b.allDay && b.off);
-    const c = off ? '<span class="c off">休</span>' : '<span class="c">' + '<i></i>'.repeat(Math.min(n, 4)) + '</span>';
-    return `<button type="button" class="bk-day${s === today ? ' today' : ''}${s === bk.sel ? ' sel' : ''}" data-d="${s}">` +
-      `<span class="w">${WEEKDAY[d.getDay()]}</span><span class="n">${d.getDate()}</span>${c}</button>`;
+  // 日期列：前一週、這週、下一週三份。圓點＝當天預約數，休＝日曆上有休假之類的整天活動
+  const selW = (dParse(bk.sel).getDay() + 6) % 7;       // 旁邊兩週也標出同一個星期幾，拖過去看起來一致
+  $('bk-week').innerHTML = [-7, 0, 7].map(off => {
+    const w0 = dAdd(ws, off), wk = bk.weeks[w0];
+    return '<div class="bk-week">' + [0, 1, 2, 3, 4, 5, 6].map(i => {
+      const s = dAdd(w0, i), d = dParse(s);
+      const list = wk ? wk.list.filter(b => b.date === s) : [];
+      const n = list.filter(b => !b.allDay && !b.off).length;
+      const off2 = list.some(b => b.allDay && b.off);
+      const c = off2 ? '<span class="c off">休</span>' : '<span class="c">' + '<i></i>'.repeat(Math.min(n, 4)) + '</span>';
+      return `<button type="button" class="bk-day${s === today ? ' today' : ''}${i === selW ? ' sel' : ''}" data-d="${s}"${off ? ' tabindex="-1"' : ''}>` +
+        `<span class="w">${WEEKDAY[d.getDay()]}</span><span class="n">${d.getDate()}</span>${c}</button>`;
+    }).join('') + '</div>';
   }).join('');
-  $('bk-week').querySelectorAll('.bk-day').forEach(b => { b.onclick = () => selectDay(b.dataset.d); });
-  const anim = (el, d) => { el.classList.remove('slide-l', 'slide-r'); void el.offsetWidth; el.classList.add(d === 'r' ? 'slide-r' : 'slide-l'); };
-  if (slide) anim($('bk-week'), slide);
+  $('bk-week').querySelectorAll('.bk-week')[1].querySelectorAll('.bk-day').forEach(b => { b.onclick = () => selectDay(b.dataset.d); });
 
   renderDay();
-  if (daySlide) anim(document.querySelector('.bk-tl-card'), daySlide);
 }
 
-/* 當天時間軸 */
+/* 當天時間軸（中間那份）＋前一天、隔天（旁邊兩份，拖動時露出來） */
 function renderDay() {
+  if (bk.dragging) { bk.dirty = true; return; }
   const s = bk.sel;
   const list = dayList(s);
   const timed = (list || []).filter(b => !b.allDay);
@@ -2087,6 +2144,16 @@ function renderDay() {
   $('bk-dayhead').innerHTML = `<span>${d.getMonth() + 1}月${d.getDate()}日 週${WEEKDAY[d.getDay()]}</span>` +
     `<small>${list ? (n ? n + ' 位預約' : '沒有預約') : '載入中…'}</small>`;
   $('bk-allday').innerHTML = allDay.map(b => `<div>${esc(b.title)}（整天）</div>`).join('');
+  [-1, 0, 1].forEach(k => renderTimeline(paneOf(k), dAdd(s, k), k === 0));
+  const vp = $('bk-tl-vp');
+  vp.style.transition = 'none';
+  vp.style.height = paneOf(0).offsetHeight + 'px';
+}
+
+/* 畫一天的時間軸到 el；active = 中間那份，才綁點擊 */
+function renderTimeline(el, s, active) {
+  const list = dayList(s);
+  const timed = (list || []).filter(b => !b.allDay);
 
   // 顯示範圍：至少 10:00–20:00，有更早或更晚的預約就往外延伸
   let from = 10 * 60, to = 20 * 60;
@@ -2116,7 +2183,7 @@ function renderDay() {
     const w = 100 / ev.cols;
     const label = b.known ? b.name : b.title;
     const items = b.items && b.items.length ? b.items.join('、') : '';
-    html += `<button type="button" class="bk-ev${bkIsLong(b) ? ' long' : ''}${b.off ? ' off' : ''}" data-i="${i}" ` +
+    html += `<button type="button" class="bk-ev${bkIsLong(b) ? ' long' : ''}${b.off ? ' off' : ''}" data-i="${i}"${active ? '' : ' tabindex="-1"'} ` +
       `style="top:${px(ev.s) + 1}px;height:${Math.max(px(ev.e) - px(ev.s) - 3, 24)}px;left:calc(44px + (100% - 48px) * ${ev.col * w / 100});width:calc((100% - 48px) * ${w / 100} - 4px)">` +
       `<b>${esc(label)}</b>${items && b.known ? `<span class="it">${esc(items)}</span>` : ''}` +
       `<span class="tm">${b.start}–${b.end}${b.estimated ? '（預估）' : ''}</span></button>`;
@@ -2128,13 +2195,12 @@ function renderDay() {
     const now = new Date(), m = now.getHours() * 60 + now.getMinutes();
     if (m >= from && m <= to) html += `<div class="bk-now" style="top:${px(m)}px"></div>`;
   }
-  const tl = $('bk-tl');
-  tl.style.height = px(to) + 8 + 'px';
-  tl.style.marginTop = '8px';
-  tl.innerHTML = html;
-  tl.querySelectorAll('.bk-ev').forEach(el => {
-    el.onclick = () => {
-      const b = evs[el.dataset.i].b;
+  el.style.height = px(to) + 8 + 'px';
+  el.innerHTML = html;
+  if (!active) return;
+  el.querySelectorAll('.bk-ev').forEach(x => {
+    x.onclick = () => {
+      const b = evs[x.dataset.i].b;
       if (b.off) { toast('「' + b.title + '」請到 Google 日曆修改'); return; }
       openBookingSheet(b);
     };
