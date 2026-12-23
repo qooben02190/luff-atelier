@@ -364,9 +364,12 @@ main section:not(.hidden){animation:none}
 .pend-chips{justify-content:flex-start}
 .area-sug .code.cur{background:var(--blue-grad);color:#fff}
 /* 地區兩層：上面切縣市，下面列區 */
-.area-seg{display:flex;background:var(--card);border-radius:999px;padding:3px;margin-bottom:8px}
-.area-seg button{flex:1;border:0;background:transparent;font:inherit;font-size:14px;font-weight:600;padding:8px 0;border-radius:999px;color:var(--muted)}
-.area-seg button.on{background:var(--text);color:var(--bg)}
+.area-seg{position:relative;display:flex;background:var(--card);border-radius:999px;padding:3px;margin-bottom:8px}
+.area-seg button{position:relative;z-index:1;flex:1;border:0;background:transparent;font:inherit;font-size:14px;font-weight:600;padding:8px 0;border-radius:999px;color:var(--muted);transition:color .3s}
+.area-seg button.on{color:var(--bg)}
+/* 滑塊：跟紀錄頁「今天／本週／全部」同一種帶回彈的滑動 */
+.area-seg .knob{position:absolute;top:3px;bottom:3px;left:0;border-radius:999px;background:var(--text);
+  transform:translateX(var(--x,3px));width:var(--w,33%);transition:transform .45s cubic-bezier(.5,1.5,.5,1),width .45s cubic-bezier(.5,1.5,.5,1)}
 .area-list{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .area-sug .code.more{background:transparent;border:1.5px dashed var(--line);color:var(--muted);font-weight:600}
 .area-hint{width:100%;text-align:center;font-size:12px;color:var(--muted);margin:2px 0 4px}
@@ -719,7 +722,7 @@ body.typing #bk-fab{display:none}
 
 <script>
 /* ===== 版本：每次修改都要改這個號碼，App 才會自動更新 ===== */
-const APP_VERSION = '2026-12-24.1';
+const APP_VERSION = '2026-12-24.3';
 
 /* ===== 設定：後端網址（Google Apps Script 的 /exec） ===== */
 const API_URL = 'https://script.google.com/macros/s/AKfycbz4-ZBe-xScpWE8vLUwiDlgCP8nnq4eaQ_R9haYedfuj-r3UBfizrq6-kBrDv2bTzSkhw/exec';
@@ -1319,7 +1322,7 @@ function areaListOf(city) {
     : Object.keys(cnt).filter(a => cityOf(a) === '其他');
   return base.slice().sort((a, b) => (cnt[b] || 0) - (cnt[a] || 0) || base.indexOf(a) - base.indexOf(b));
 }
-function renderAreaSug() {
+function renderAreaSug(slideDir) {
   const box = $('area-sug');
   if (document.activeElement !== $('area')) { box.innerHTML = ''; return; }
   const cur = cleanArea($('area').value);
@@ -1342,14 +1345,36 @@ function renderAreaSug() {
     const used = areaListOf('其他');
     list = '<div class="area-hint">直接在地區格打縣市就好，例如「桃園」、「基隆」</div>' + used.map(chip).join('');
   }
-  box.innerHTML = '<div class="area-seg">' +
-    AREA_CITIES.map(c => `<button type="button" class="${c === areaCity ? 'on' : ''}" data-c="${c}">${c}</button>`).join('') +
-    '</div><div class="area-list">' + list + '</div>';
-  box.querySelectorAll('button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));   // 不讓輸入框失去焦點
-  box.querySelectorAll('.area-seg button').forEach(b => {
-    b.onclick = () => { areaCity = b.dataset.c; areaMore = false; areaTyping = false; renderAreaSug(); selectArea(); };
-  });
-  box.querySelectorAll('.code').forEach(b => {
+  // 縣市切換只建立一次，之後只移動滑塊（跟紀錄頁的今天／本週／全部一樣帶回彈滑過去），下面的區清單才重畫
+  let seg = box.querySelector('.area-seg');
+  const fresh = !seg;
+  if (fresh) {
+    box.innerHTML = '<div class="area-seg"><div class="knob"></div>' +
+      AREA_CITIES.map(c => `<button type="button" data-c="${c}">${c}</button>`).join('') +
+      '</div><div class="area-list"></div>';
+    seg = box.querySelector('.area-seg');
+    seg.querySelectorAll('button').forEach(b => {
+      b.addEventListener('mousedown', e => e.preventDefault());   // 不讓輸入框失去焦點
+      b.onclick = () => {
+        if (areaCity === b.dataset.c && !areaTyping) return;
+        const dir = AREA_CITIES.indexOf(b.dataset.c) > AREA_CITIES.indexOf(areaCity) ? 'l' : 'r';
+        areaCity = b.dataset.c; areaMore = false; areaTyping = false;
+        renderAreaSug(dir); selectArea();
+      };
+    });
+  }
+  const on = seg.querySelector(`[data-c="${areaCity}"]`);
+  seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === on));
+  const knob = seg.querySelector('.knob');
+  if (fresh) knob.style.transition = 'none';                      // 剛打開：滑塊直接放好，不要從左邊滑過來
+  seg.style.setProperty('--x', on.offsetLeft + 'px');
+  seg.style.setProperty('--w', on.offsetWidth + 'px');
+  if (fresh) { void knob.offsetWidth; knob.style.transition = ''; }
+  const listBox = box.querySelector('.area-list');
+  listBox.innerHTML = list;
+  if (slideDir) { listBox.classList.remove('slide-l', 'slide-r'); void listBox.offsetWidth; listBox.classList.add(slideDir === 'r' ? 'slide-r' : 'slide-l'); }
+  listBox.querySelectorAll('button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));
+  listBox.querySelectorAll('.code').forEach(b => {
     b.onclick = () => {
       if (b.dataset.more) { areaMore = !areaMore; renderAreaSug(); return; }
       $('area').value = b.dataset.a; $('area').dataset.auto = ''; $('area').blur(); box.innerHTML = ''; updateClearBtn();
@@ -2077,6 +2102,25 @@ function prefetchAround(ws) {
 function goWeek(n) { selectDay(dAdd(bk.week, n * 7 + ((dParse(bk.sel).getDay() + 6) % 7))); }   // 換週後還是同一個星期幾
 function goDay(n) { selectDay(dAdd(bk.sel, n)); }
 // ‹ › 按鈕：跟拖動一樣滑過去
+/* 回到今天：今天在別週 → 日期列滑一次直接到今天那週（方向照前後）；
+   同一週 → 時間軸照換天的方式滑過去，日期列不動 */
+function goToday() {
+  const t = todayStr();
+  if (t === bk.sel) return;
+  const tw = weekOf(t), n = t > bk.sel ? 1 : -1;
+  if (tw !== bk.week) {
+    const selW = (dParse(t).getDay() + 6) % 7;
+    weekPager.slide(n, () => selectDay(t), () => {
+      // 把旁邊那份換成今天那週，滑過去看到的就是目的地
+      const side = $('bk-week').children[n > 0 ? 2 : 0];
+      side.outerHTML = weekPaneHTML(tw, selW, true);
+      if (!bk.weeks[tw]) fetchWeek(tw, false);
+    });
+  } else {
+    dayPager.slide(n, () => selectDay(t), () => { renderTimeline(paneOf(n), t, false); });
+  }
+}
+$('bk-today').onclick = goToday;
 $('bk-prev').onclick = () => weekPager.slide(-1);
 $('bk-next').onclick = () => weekPager.slide(1);
 
@@ -2092,12 +2136,14 @@ function makePager(vp, track, onCommit, onProgress) {
     track.style.transition = anim ? 'transform .3s cubic-bezier(.2,.9,.3,1)' : 'none';
     track.style.transform = `translateX(calc(-100% + ${x}px))`;
   };
+  let commitOnce = null;
   const finish = (n) => {
     busy = true;
     set(n ? -n * w : 0, true);
     if (onProgress) onProgress(n ? n : (dx < 0 ? 1 : -1), n ? 1 : 0, true);
     setTimeout(() => {
-      if (n) onCommit(n);           // 換資料、重畫三份
+      if (n) { if (commitOnce) commitOnce(); else onCommit(n); }   // 換資料、重畫三份
+      commitOnce = null;
       set(0, false);                // 無動畫回到中間那份（內容已經換成新的）
       busy = false;
       if (bk.dirty) { bk.dirty = false; renderBook(); }
@@ -2140,7 +2186,16 @@ function makePager(vp, track, onCommit, onProgress) {
   vp.addEventListener('pointerup', end);
   vp.addEventListener('pointercancel', end);
   vp.addEventListener('click', e => { if (Date.now() < blockUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
-  return { slide: n => { if (busy) return; w = vp.offsetWidth || 1; dx = 0; finish(n); } };
+  // slide(n)：像拖動一樣滑過去；prepare 先把旁邊那份換成要去的內容，commit 取代平常的換週／換天
+  return {
+    slide: (n, commit, prepare) => {
+      if (busy) return;
+      w = vp.offsetWidth || 1; dx = 0;
+      if (prepare) prepare();
+      commitOnce = commit || null;
+      finish(n);
+    }
+  };
 }
 
 /* 時間軸高度：拖動時在兩天的高度之間慢慢變，放開後滑到新的高度 */
@@ -2167,21 +2222,24 @@ function renderBook() {
 
   // 日期列：前一週、這週、下一週三份。圓點＝當天預約數，休＝日曆上有休假之類的整天活動
   const selW = (dParse(bk.sel).getDay() + 6) % 7;       // 旁邊兩週也標出同一個星期幾，拖過去看起來一致
-  $('bk-week').innerHTML = [-7, 0, 7].map(off => {
-    const w0 = dAdd(ws, off), wk = bk.weeks[w0];
-    return '<div class="bk-week">' + [0, 1, 2, 3, 4, 5, 6].map(i => {
+  $('bk-week').innerHTML = [-7, 0, 7].map(off => weekPaneHTML(dAdd(ws, off), selW, off !== 0)).join('');
+  $('bk-week').querySelectorAll('.bk-week')[1].querySelectorAll('.bk-day').forEach(b => { b.onclick = () => selectDay(b.dataset.d); });
+
+  renderDay();
+}
+
+/* 一週日期列的 HTML：w0 = 那週的週一，selW = 標成選中的星期幾（0 = 週一），side = 旁邊那份（不能按） */
+function weekPaneHTML(w0, selW, side) {
+  const today = todayStr(), wk = bk.weeks[w0];
+  return '<div class="bk-week">' + [0, 1, 2, 3, 4, 5, 6].map(i => {
       const s = dAdd(w0, i), d = dParse(s);
       const list = wk ? wk.list.filter(b => b.date === s) : [];
       const n = list.filter(b => !b.allDay && !b.off).length;
       const off2 = list.some(b => b.allDay && b.off);
       const c = off2 ? '<span class="c off">休</span>' : '<span class="c">' + '<i></i>'.repeat(Math.min(n, 4)) + '</span>';
-      return `<button type="button" class="bk-day${s === today ? ' today' : ''}${i === selW ? ' sel' : ''}" data-d="${s}"${off ? ' tabindex="-1"' : ''}>` +
+      return `<button type="button" class="bk-day${s === today ? ' today' : ''}${i === selW ? ' sel' : ''}" data-d="${s}"${side ? ' tabindex="-1"' : ''}>` +
         `<span class="w">${WEEKDAY[d.getDay()]}</span><span class="n">${d.getDate()}</span>${c}</button>`;
-    }).join('') + '</div>';
-  }).join('');
-  $('bk-week').querySelectorAll('.bk-week')[1].querySelectorAll('.bk-day').forEach(b => { b.onclick = () => selectDay(b.dataset.d); });
-
-  renderDay();
+  }).join('') + '</div>';
 }
 
 /* 當天時間軸（中間那份）＋前一天、隔天（旁邊兩份，拖動時露出來） */
