@@ -339,7 +339,7 @@ main section:not(.hidden){animation:none}
 .name-row .grow{flex:1;min-width:0}
 .name-row .area{flex:none;width:96px}
 .name-row .field{margin-bottom:0}
-.area-sug{margin:10px 0 0}
+.area-sug{margin:10px 0 0;display:block}
 .area-sug .code{background:var(--blue-soft);font-size:14px;padding:7px 12px}
 .cus-area{display:inline-block;font-size:12px;font-weight:600;color:#2a5bd7;background:var(--blue-soft);border-radius:999px;padding:3px 10px;margin-left:8px;vertical-align:middle}
 .more{margin-top:10px;background:var(--blue-soft);border-radius:18px;padding:10px;animation:sugIn .25s cubic-bezier(.2,.9,.3,1.1) both}
@@ -363,6 +363,13 @@ main section:not(.hidden){animation:none}
 .more-list{justify-content:flex-start}
 .pend-chips{justify-content:flex-start}
 .area-sug .code.cur{background:var(--blue-grad);color:#fff}
+/* 地區兩層：上面切縣市，下面列區 */
+.area-seg{display:flex;background:var(--card);border-radius:999px;padding:3px;margin-bottom:8px}
+.area-seg button{flex:1;border:0;background:transparent;font:inherit;font-size:14px;font-weight:600;padding:8px 0;border-radius:999px;color:var(--muted)}
+.area-seg button.on{background:var(--text);color:var(--bg)}
+.area-list{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.area-sug .code.more{background:transparent;border:1.5px dashed var(--line);color:var(--muted);font-weight:600}
+.area-hint{width:100%;text-align:center;font-size:12px;color:var(--muted);margin:2px 0 4px}
 body.typing nav,body.typing #nav-floor{display:none}
 .codes .hint{text-align:center}
 .more .hint{text-align:left}
@@ -712,7 +719,7 @@ body.typing #bk-fab{display:none}
 
 <script>
 /* ===== 版本：每次修改都要改這個號碼，App 才會自動更新 ===== */
-const APP_VERSION = '2026-12-23.3';
+const APP_VERSION = '2026-12-24.1';
 
 /* ===== 設定：後端網址（Google Apps Script 的 /exec） ===== */
 const API_URL = 'https://script.google.com/macros/s/AKfycbz4-ZBe-xScpWE8vLUwiDlgCP8nnq4eaQ_R9haYedfuj-r3UBfizrq6-kBrDv2bTzSkhw/exec';
@@ -1280,30 +1287,73 @@ function renderBookingPick(q) {
   return true;
 }
 
-/* ----- 地區：台北行政區，用過的排前面；舊客自動帶入上次的地區 ----- */
+/* ----- 地區：兩層（台北市／新北市／其他 → 區），用過的排前面；舊客自動帶入上次的地區 -----
+   試算表照舊只存區名（大安、板橋），台北和新北的區名沒有重複，看區名就知道是哪個縣市 */
 const TAIPEI_AREAS = ['大安', '信義', '中山', '松山', '中正', '大同', '萬華', '文山', '南港', '內湖', '士林', '北投'];
+const NEWTAIPEI_AREAS = ['板橋', '三重', '中和', '永和', '新莊', '新店', '樹林', '鶯歌', '三峽', '淡水', '汐止', '瑞芳', '土城', '蘆洲', '五股',
+  '泰山', '林口', '深坑', '石碇', '坪林', '三芝', '石門', '八里', '平溪', '雙溪', '貢寮', '金山', '萬里', '烏來'];
+const NTP_SHOW = 8;                 // 新北市先顯示幾個常用的（兩排），其他收在「更多區」
+const AREA_CITIES = ['台北市', '新北市', '其他'];
+let areaCity = '台北市', areaMore = false;
 function cleanArea(v) {
   let s = String(v || '').trim().replace(/\s+/g, '').slice(0, 10);
   if (s.length > 2 && /區$/.test(s)) s = s.slice(0, -1);
   return s;
 }
-function areaList() {
+/* 區名 → 縣市分頁 */
+function cityOf(a) {
+  if (TAIPEI_AREAS.includes(a)) return '台北市';
+  if (NEWTAIPEI_AREAS.includes(a)) return '新北市';
+  return a ? '其他' : '';
+}
+/* 每個地區有幾位客人用過，拿來排序 */
+function areaCount() {
   const cnt = {};
   state.customers.forEach(c => { if (c.area) cnt[c.area] = (cnt[c.area] || 0) + 1; });
-  const all = [...new Set(TAIPEI_AREAS.concat(Object.keys(cnt)))];
-  return all.sort((a, b) => (cnt[b] || 0) - (cnt[a] || 0) || TAIPEI_AREAS.indexOf(a) - TAIPEI_AREAS.indexOf(b));
+  return cnt;
+}
+/* 某個分頁要列出的地區：次數多的排前面，一樣多照原本順序；「其他」只列以前輸入過的 */
+function areaListOf(city) {
+  const cnt = areaCount();
+  const base = city === '台北市' ? TAIPEI_AREAS : city === '新北市' ? NEWTAIPEI_AREAS
+    : Object.keys(cnt).filter(a => cityOf(a) === '其他');
+  return base.slice().sort((a, b) => (cnt[b] || 0) - (cnt[a] || 0) || base.indexOf(a) - base.indexOf(b));
 }
 function renderAreaSug() {
   const box = $('area-sug');
   if (document.activeElement !== $('area')) { box.innerHTML = ''; return; }
   const cur = cleanArea($('area').value);
-  // 剛點進來：顯示全部，方便直接換；開始打字後才篩選
-  const q = areaTyping ? cur : '';
-  const list = areaList().filter(a => !q || a.includes(q)).slice(0, 12);
-  box.innerHTML = list.map(a => `<button type="button" class="code${a === cur ? ' cur' : ''}" data-a="${esc(a)}">${esc(a)}</button>`).join('');
+  const chip = a => `<button type="button" class="code${a === cur ? ' cur' : ''}" data-a="${esc(a)}">${esc(a)}</button>`;
+  let list = '';
+  if (areaTyping && cur) {
+    // 開始打字：三個縣市一起找
+    const all = TAIPEI_AREAS.concat(NEWTAIPEI_AREAS, areaListOf('其他'));
+    const hit = all.filter(a => a.includes(cur)).slice(0, 12);
+    list = hit.length ? hit.map(chip).join('') : (areaCity === '其他' ? '' : '<div class="area-hint">找不到這個區；不在台北、新北的話，選「其他」打縣市就好</div>');
+  } else if (areaCity === '台北市') {
+    list = areaListOf('台北市').map(chip).join('');
+  } else if (areaCity === '新北市') {
+    const all = areaListOf('新北市');
+    let shown = areaMore ? all : all.slice(0, NTP_SHOW);
+    if (!areaMore && cur && !shown.includes(cur) && all.includes(cur)) shown = shown.concat(cur);   // 目前選的也要看得到
+    list = shown.map(chip).join('') +
+      `<button type="button" class="code more" data-more="1">${areaMore ? '收起 ⌃' : '更多區 ⌄'}</button>`;
+  } else {
+    const used = areaListOf('其他');
+    list = '<div class="area-hint">直接在地區格打縣市就好，例如「桃園」、「基隆」</div>' + used.map(chip).join('');
+  }
+  box.innerHTML = '<div class="area-seg">' +
+    AREA_CITIES.map(c => `<button type="button" class="${c === areaCity ? 'on' : ''}" data-c="${c}">${c}</button>`).join('') +
+    '</div><div class="area-list">' + list + '</div>';
+  box.querySelectorAll('button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));   // 不讓輸入框失去焦點
+  box.querySelectorAll('.area-seg button').forEach(b => {
+    b.onclick = () => { areaCity = b.dataset.c; areaMore = false; areaTyping = false; renderAreaSug(); selectArea(); };
+  });
   box.querySelectorAll('.code').forEach(b => {
-    b.addEventListener('mousedown', e => e.preventDefault());   // 不讓輸入框失去焦點
-    b.onclick = () => { $('area').value = b.dataset.a; $('area').dataset.auto = ''; $('area').blur(); box.innerHTML = ''; updateClearBtn(); };
+    b.onclick = () => {
+      if (b.dataset.more) { areaMore = !areaMore; renderAreaSug(); return; }
+      $('area').value = b.dataset.a; $('area').dataset.auto = ''; $('area').blur(); box.innerHTML = ''; updateClearBtn();
+    };
   });
 }
 function fillAreaFromName() {
@@ -1316,6 +1366,8 @@ function fillAreaFromName() {
 let areaTyping = false;
 $('area').addEventListener('focus', () => {
   areaTyping = false;
+  areaMore = false;
+  areaCity = cityOf(cleanArea($('area').value)) || '台北市';   // 舊客帶入的地區 → 自動切到那個縣市
   renderAreaSug();
   // 原本的字先全選，直接打字就會蓋掉
   selectArea();
