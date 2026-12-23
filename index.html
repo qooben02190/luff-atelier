@@ -484,6 +484,9 @@ body.typing nav,body.typing #nav-floor{display:none}
 #bk-fab{position:fixed;right:22px;bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:7;width:56px;height:56px;border:0;border-radius:50%;
   background:var(--orange);color:#fff;font-size:30px;line-height:1;box-shadow:0 8px 22px rgba(229,128,74,.38);display:flex;align-items:center;justify-content:center}
 #bk-fab:active{transform:scale(.92)}
+/* 2026-12-23 左右滑換週、換天：橫向手勢交給 App，直向照常捲動 */
+#bk-week,.bk-tl-card{touch-action:pan-y}
+.bk-ev,.bk-day{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body.typing #bk-fab{display:none}
 /* 新增／修改預約視窗 */
 #bk-sheet .sheet{padding:20px 18px 16px}
@@ -698,7 +701,7 @@ body.typing #bk-fab{display:none}
 
 <script>
 /* ===== 版本：每次修改都要改這個號碼，App 才會自動更新 ===== */
-const APP_VERSION = '2026-12-23.1';
+const APP_VERSION = '2026-12-23.2';
 
 /* ===== 設定：後端網址（Google Apps Script 的 /exec） ===== */
 const API_URL = 'https://script.google.com/macros/s/AKfycbz4-ZBe-xScpWE8vLUwiDlgCP8nnq4eaQ_R9haYedfuj-r3UBfizrq6-kBrDv2bTzSkhw/exec';
@@ -1993,21 +1996,59 @@ function openBookTab() {
   if (!bk.sel) { bk.sel = todayStr(); bk.week = weekOf(bk.sel); }
   renderBook();
   fetchWeek(bk.week, false);
+  prefetchAround(bk.week);
 }
-function selectDay(s) {
+/* dayDir：時間軸要從哪邊滑進來（'l' 從右邊進來＝往後一天，'r' 從左邊進來＝往前一天） */
+function selectDay(s, dayDir) {
+  const dir = s > bk.sel ? 'l' : 'r';
   bk.sel = s;
   const ws = weekOf(s);
   const moved = ws !== bk.week;
   bk.week = ws;
-  renderBook(moved);
+  renderBook(moved ? dir : null, dayDir);
   if (moved || !bk.weeks[ws]) fetchWeek(ws, false);
+  prefetchAround(ws);
 }
-$('bk-prev').onclick = () => selectDay(dAdd(bk.week, -7 + ((dParse(bk.sel).getDay() + 6) % 7)));
-$('bk-next').onclick = () => selectDay(dAdd(bk.week, 7 + ((dParse(bk.sel).getDay() + 6) % 7)));
+/* 背景先讀好上一週和下一週，滑過去不用等載入 */
+function prefetchAround(ws) {
+  [-7, 7].forEach(n => { const w = dAdd(ws, n); if (!bk.weeks[w] && !bk.loading[w]) fetchWeek(w, false); });
+}
+function goWeek(n) { selectDay(dAdd(bk.week, n * 7 + ((dParse(bk.sel).getDay() + 6) % 7))); }   // 換週後還是同一個星期幾
+function goDay(n) { selectDay(dAdd(bk.sel, n), n > 0 ? 'l' : 'r'); }
+$('bk-prev').onclick = () => goWeek(-1);
+$('bk-next').onclick = () => goWeek(1);
+
+/* 左右滑：放開時才判斷。橫向要超過 50px、而且明顯大於直向，才算滑動；
+   上下捲動不會觸發。滑動後緊接著的點擊會被擋掉，避免從某筆預約開始滑時打開那筆預約 */
+function attachSwipe(el, onLeft, onRight) {
+  let sx = 0, sy = 0, lx = 0, ly = 0, id = null, blockUntil = 0;
+  el.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    id = e.pointerId; sx = lx = e.clientX; sy = ly = e.clientY;
+  });
+  el.addEventListener('pointermove', e => { if (e.pointerId === id) { lx = e.clientX; ly = e.clientY; } });
+  // 放開時判斷；系統中途接手（pointercancel）時用最後的位置判斷：直向捲動被接手時直向一定比較大，不會誤觸
+  const end = e => {
+    if (e.pointerId !== id) return;
+    id = null;
+    if (e.type === 'pointerup') { lx = e.clientX; ly = e.clientY; }
+    const dx = lx - sx, dy = ly - sy;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    blockUntil = Date.now() + 400;
+    if (dx < 0) onLeft(); else onRight();
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('click', e => {
+    if (Date.now() < blockUntil) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+}
+attachSwipe($('bk-week'), () => goWeek(1), () => goWeek(-1));                                 // 日期列：左滑下一週、右滑上一週
+attachSwipe(document.querySelector('.bk-tl-card'), () => goDay(1), () => goDay(-1));          // 時間軸：左滑隔天、右滑前一天
 $('bk-today').onclick = () => selectDay(todayStr());
 $('refresh').addEventListener('click', () => { if (!$('view-book').classList.contains('hidden')) fetchWeek(bk.week, true); });
 
-function renderBook(slide) {
+function renderBook(slide, daySlide) {
   const today = todayStr();
   const ws = bk.week;
   const wd = dParse(ws), we = dParse(dAdd(ws, 6));
@@ -2028,9 +2069,11 @@ function renderBook(slide) {
       `<span class="w">${WEEKDAY[d.getDay()]}</span><span class="n">${d.getDate()}</span>${c}</button>`;
   }).join('');
   $('bk-week').querySelectorAll('.bk-day').forEach(b => { b.onclick = () => selectDay(b.dataset.d); });
-  if (slide) { const el = $('bk-week'); el.classList.remove('slide-l'); void el.offsetWidth; el.classList.add('slide-l'); }
+  const anim = (el, d) => { el.classList.remove('slide-l', 'slide-r'); void el.offsetWidth; el.classList.add(d === 'r' ? 'slide-r' : 'slide-l'); };
+  if (slide) anim($('bk-week'), slide);
 
   renderDay();
+  if (daySlide) anim(document.querySelector('.bk-tl-card'), daySlide);
 }
 
 /* 當天時間軸 */
