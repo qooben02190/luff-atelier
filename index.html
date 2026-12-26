@@ -722,7 +722,7 @@ body.typing #bk-fab{display:none}
 
 <script>
 /* ===== 版本：每次修改都要改這個號碼，App 才會自動更新 ===== */
-const APP_VERSION = '2026-12-24.3';
+const APP_VERSION = '2026-12-24.4';
 
 /* ===== 設定：後端網址（Google Apps Script 的 /exec） ===== */
 const API_URL = 'https://script.google.com/macros/s/AKfycbz4-ZBe-xScpWE8vLUwiDlgCP8nnq4eaQ_R9haYedfuj-r3UBfizrq6-kBrDv2bTzSkhw/exec';
@@ -2055,9 +2055,10 @@ async function fetchWeek(ws, force) {
     try {
       const d = await api('bookings', { from: ws, days: 7 });
       if (d.error) toast(d.error);
-      saveWeek(ws, d.list || []);
+      const list = d.list || [];
+      saveWeek(ws, list);
       if (Math.abs(dParse(ws) - dParse(bk.week)) <= 8 * 864e5) renderBook();   // 這週或旁邊兩週讀到了就重畫（旁邊的拖動時會露出來）
-      return bk.weeks[ws].list;
+      return list;
     } catch (e) {
       if (ws === bk.week) toast('讀不到預約：' + e.message);
       return cached ? cached.list : null;
@@ -2069,9 +2070,14 @@ async function fetchWeek(ws, force) {
 }
 function saveWeek(ws, list) {
   bk.weeks[ws] = { t: Date.now(), list: list };
-  // 手機裡只留最近 6 週，避免越存越多
-  const keys = Object.keys(bk.weeks).sort();
-  while (keys.length > 6) delete bk.weeks[keys.shift()];
+  // 手機裡只留 6 週，避免越存越多。
+  // 留「離現在看的那週最近」的 6 週；剛讀到的那週一定留著。
+  // （舊做法是刪掉日期最早的，往前翻週時會把剛讀到的那週馬上刪掉，畫面一直「載入中」並跳錯誤）
+  const base = dParse(bk.week || ws);
+  const keys = Object.keys(bk.weeks)
+    .filter(k => k !== ws)
+    .sort((a, b) => Math.abs(dParse(a) - base) - Math.abs(dParse(b) - base));
+  keys.slice(5).forEach(k => { delete bk.weeks[k]; });
   store.set('luff_bk', JSON.stringify(bk.weeks));
 }
 function dayList(s) {
